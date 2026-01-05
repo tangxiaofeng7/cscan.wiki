@@ -106,24 +106,44 @@ cscan_web         running   0.0.0.0:3000->80/tcp
 ```yaml
 services:
   redis:
-    image: redis:7-alpine
+    image: docker.1ms.run/redis:7-alpine
     container_name: cscan_redis
     command: redis-server --appendonly yes
     volumes:
       - cscan_redis_data:/data
+    environment:
+      - TZ=Asia/Shanghai
     restart: unless-stopped
+    networks:
+      - cscan_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   mongodb:
-    image: mongo:6
+    image: docker.1ms.run/mongo:6
     container_name: cscan_mongodb
     volumes:
       - cscan_mongodb_data:/data/db
       - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    environment:
+      - TZ=Asia/Shanghai
     restart: unless-stopped
+    networks:
+      - cscan_network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   cscan-api:
     image: registry.cn-hangzhou.aliyuncs.com/txf7/cscan-api-latest
     container_name: cscan_api
+    environment:
+      - TZ=Asia/Shanghai
     ports:
       - "8888:8888"
     depends_on:
@@ -132,29 +152,45 @@ services:
       mongodb:
         condition: service_healthy
     restart: unless-stopped
+    networks:
+      - cscan_network
 
   cscan-rpc:
     image: registry.cn-hangzhou.aliyuncs.com/txf7/cscan-rpc-latest
     container_name: cscan_rpc
+    environment:
+      - TZ=Asia/Shanghai
     depends_on:
       redis:
         condition: service_healthy
       mongodb:
         condition: service_healthy
     restart: unless-stopped
+    networks:
+      - cscan_network
 
   cscan-web:
     image: registry.cn-hangzhou.aliyuncs.com/txf7/cscan-web:latest
     container_name: cscan_web
+    environment:
+      - TZ=Asia/Shanghai
     ports:
       - "3000:80"
     depends_on:
       - cscan-api
     restart: unless-stopped
+    networks:
+      - cscan_network
 
 volumes:
   cscan_redis_data:
+    driver: local
   cscan_mongodb_data:
+    driver: local
+
+networks:
+  cscan_network:
+    driver: bridge
 ```
 
 ### 自定义端口
@@ -302,8 +338,3 @@ docker inspect cscan_mongodb | grep -A 10 Health
 ### 内存不足
 
 增加 Docker 内存限制（Docker Desktop）或升级服务器配置。
-
-## 下一步
-
-- [Worker 部署](./worker.md) - 部署分布式扫描节点
-- [本地开发](./development.md) - 搭建开发环境

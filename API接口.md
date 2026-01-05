@@ -500,8 +500,3 @@ func (c *CScanClient) GetAssets(workspaceId string) (map[string]interface{}, err
     return result, nil
 }
 ```
-
-## 下一步
-
-- [分布式架构](./distributed.md) - 多节点扩展
-- [故障排查](../troubleshooting.md) - 问题诊断
